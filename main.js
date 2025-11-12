@@ -26,56 +26,9 @@ const studentsFieldsMap = {
   faculty:   'Факультет'
 }
 
-const calculateAge = (birthday) => {
-  const today = new Date();
-  const birthDate = new Date(birthday);
-  let age = today.getFullYear() - birthDate.getFullYear();
-  const monthDiff = today.getMonth() - birthDate.getMonth();
-  
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-    age--;
-  }
-  
-  return age;
-};
-
-const calculateCourse = (startYear) => {
-  const today = new Date();
-  const currentYear = today.getFullYear();
-  const currentMonth = today.getMonth();
-  
-  const endYear = parseInt(startYear) + 4;
-  
-  if (currentYear > endYear || (currentYear === endYear && currentMonth >= 8)) {
-    return "закончил";
-  }
-  
-  const course = currentYear - startYear + 1;
-  return `${course} курс`;
-};
-
-const formatBirthday = (birthday) => {
-  const date = new Date(birthday);
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const year = date.getFullYear();
-  const age = calculateAge(birthday);
-  
-  return `${day}.${month}.${year} (${age} лет)`;
-};
-
-const formatStudyYears = (startYear) => {
-  const endYear = parseInt(startYear) + 4;
-  const course = calculateCourse(startYear);
-  
-  return `${startYear}-${endYear} (${course})`;
-};
-
 const renderTitle = (parentNode, titleText) => {
   const title = document.createElement("h1");
-
   title.textContent = titleText;
-
   parentNode.append(title);
 }
 
@@ -114,6 +67,8 @@ const createStudentForm = (onSubmit) => {
   const lastname      = document.createElement("input");
   const birthday      = document.createElement("input");
   const startYear     = document.createElement("input");
+  startYear.value     = "2000";
+  startYear.min       = "2000"; 
   const faculty       = document.createElement("input");
   const buttonWrapper = document.createElement("div");
   const dataState     = document.createElement("p");
@@ -127,8 +82,6 @@ const createStudentForm = (onSubmit) => {
 
   birthday.type  = "date";
   startYear.type = "number";
-  startYear.min = "2000";
-  startYear.max = new Date().getFullYear();
 
   button.textContent = "Добавить студента";
 
@@ -147,60 +100,51 @@ const createStudentForm = (onSubmit) => {
   buttonWrapper.append(button);
 
   form.append(surname, name, lastname, birthday, startYear, faculty, buttonWrapper);
-
   form.addEventListener("submit", onSubmit);
 
   return form;
 }
 
-const createFilters = (onFilterChange) => {
-  const filtersContainer = document.createElement("div");
-  filtersContainer.classList.add("filters-container");
-  
+const createFilter = (onFilterChange) => {
+  const filterContainer = document.createElement("div");
+  filterContainer.classList.add("filter-container");
+
   const fioFilter = document.createElement("input");
-  fioFilter.placeholder = "ФИО";
-  fioFilter.classList.add("filter-input");
-  fioFilter.dataset.filter = "fio";
+  fioFilter.placeholder = "Поиск по ФИО (фамилия, имя, отчество)";
+  fioFilter.classList.add("filter-fio");
   
-  const facultyFilter = document.createElement("input");
-  facultyFilter.placeholder = "Факультет";
-  facultyFilter.classList.add("filter-input");
-  facultyFilter.dataset.filter = "faculty";
+  const handleFilterChange = () => {
+    const filterValue = fioFilter.value.trim().toLowerCase();
+    onFilterChange(filterValue);
+  };
   
-  const startYearFilter = document.createElement("input");
-  startYearFilter.placeholder = "Год начала обучения";
-  startYearFilter.type = "number";
-  startYearFilter.classList.add("filter-input");
-  startYearFilter.dataset.filter = "startYear";
+  fioFilter.addEventListener("input", handleFilterChange);
   
-  const endYearFilter = document.createElement("input");
-  endYearFilter.placeholder = "Год окончания обучения";
-  endYearFilter.type = "number";
-  endYearFilter.classList.add("filter-input");
-  endYearFilter.dataset.filter = "endYear";
-  
-  filtersContainer.append(fioFilter, facultyFilter, startYearFilter, endYearFilter);
-  
-  [fioFilter, facultyFilter, startYearFilter, endYearFilter].forEach(input => {
-    input.addEventListener("input", onFilterChange);
-  });
-  
-  return filtersContainer;
+  filterContainer.append(fioFilter);
+  return filterContainer;
 }
 
-const createTable = (headers, onHeaderClick) => {
+const filterStudents = (students, filterValue) => {
+  if (!filterValue) {
+    return students;
+  }
+  
+  return students.filter(student => {
+    const fullName = `${student.surname} ${student.name} ${student.lastname}`.toLowerCase();
+    return fullName.includes(filterValue);
+  });
+}
+
+const createTable = (headers) => {
   const table = document.createElement("table");
   const thead = document.createElement("thead");
   const tbody = document.createElement("tbody");
 
   const headerRow = document.createElement("tr");
 
-  headers.forEach((text, index) => {
+  headers.forEach(text => {
     const th = document.createElement("th");
     th.textContent = text;
-    th.dataset.sort = index;
-    th.style.cursor = "pointer";
-    th.addEventListener("click", onHeaderClick);
     headerRow.append(th);
   });
 
@@ -217,14 +161,14 @@ const createStudentRow = (student) => {
   const fioCell     = document.createElement("td");
   const facultyCell = document.createElement("td");
   const birthCell   = document.createElement("td");
-  const studyCell   = document.createElement("td");
+  const startCell   = document.createElement("td");
 
   fioCell.textContent     = `${student.surname} ${student.name} ${student.lastname}`;
   facultyCell.textContent = student.faculty;
-  birthCell.textContent   = formatBirthday(student.birthday);
-  studyCell.textContent   = formatStudyYears(student.startYear);
+  birthCell.textContent   = student.birthday;
+  startCell.textContent   = student.startYear;
 
-  row.append(fioCell, facultyCell, birthCell, studyCell);
+  row.append(fioCell, facultyCell, birthCell, startCell);
   return row;
 }
 
@@ -241,7 +185,6 @@ const updatingStudentsTable = (table, newData) => {
 
 const renderStudentsTable = (parentNode, table, initialData) => {
   updatingStudentsTable(table, initialData);
-
   parentNode.append(table);
 }
 
@@ -256,59 +199,6 @@ const renderModalControlButton = (parentNode, onClick) => {
   parentNode.append(button);
 }
 
-const filterStudents = (students, filters) => {
-  return students.filter(student => {
-    if (filters.fio && !`${student.surname} ${student.name} ${student.lastname}`.toLowerCase().includes(filters.fio.toLowerCase())) {
-      return false;
-    }
-    
-    if (filters.faculty && !student.faculty.toLowerCase().includes(filters.faculty.toLowerCase())) {
-      return false;
-    }
-    
-    if (filters.startYear && student.startYear != filters.startYear) {
-      return false;
-    }
-
-    if (filters.endYear && (parseInt(student.startYear) + 4) != filters.endYear) {
-      return false;
-    }
-    
-    return true;
-  });
-}
-
-const sortStudents = (students, sortField, sortDirection) => {
-  return [...students].sort((a, b) => {
-    let valueA, valueB;
-    
-    switch(sortField) {
-      case '0': 
-        valueA = `${a.surname} ${a.name} ${a.lastname}`.toLowerCase();
-        valueB = `${b.surname} ${b.name} ${b.lastname}`.toLowerCase();
-        break;
-      case '1': 
-        valueA = a.faculty.toLowerCase();
-        valueB = b.faculty.toLowerCase();
-        break;
-      case '2': 
-        valueA = new Date(a.birthday);
-        valueB = new Date(b.birthday);
-        break;
-      case '3': 
-        valueA = parseInt(a.startYear);
-        valueB = parseInt(b.startYear);
-        break;
-      default:
-        return 0;
-    }
-    
-    if (valueA < valueB) return sortDirection === 'asc' ? -1 : 1;
-    if (valueA > valueB) return sortDirection === 'asc' ? 1 : -1;
-    return 0;
-  });
-}
-
 const createStudentApp = (students) => {
   const root = document.createElement("div");
   document.body.append(root);
@@ -316,27 +206,15 @@ const createStudentApp = (students) => {
 
   renderTitle(root, "Список студентов");
 
-  const filtersContainer = document.createElement("div");
-  filtersContainer.classList.add("filters-section");
-  root.append(filtersContainer);
+  const headers       = ["ФИО", "Факультет", "Дата рождения", "Год начала обучения"];
+  const studentsTable = createTable(headers);
 
-  let currentFilters = {};
-  let currentSortField = null;
-  let currentSortDirection = 'asc';
-
-  const headers       = ["ФИО", "Факультет", "ДР и возраст", "Годы обучения"];
-  const studentsTable = createTable(headers, (e) => {
-    const field = e.target.dataset.sort;
-
-    if (currentSortField === field) {
-      currentSortDirection = currentSortDirection === 'asc' ? 'desc' : 'asc';
-    } else {
-      currentSortField = field;
-      currentSortDirection = 'asc';
-    }
-
-    updateTableDisplay();
+  const filterContainer = createFilter((filterValue) => {
+    const filteredStudents = filterStudents(students, filterValue);
+    updatingStudentsTable(studentsTable, filteredStudents);
   });
+  
+  root.append(filterContainer);
 
   const handleCloseModal = (e) => {
     modal.classList.remove("opened");
@@ -344,24 +222,12 @@ const createStudentApp = (students) => {
 
   const validateFormData = (form, formData) => {
     const dataState = form.querySelector(".dataState");
-    let isValid = true;
-    
 
-    form.querySelectorAll('input').forEach(input => {
-      input.classList.remove('error');
-    });
-
-    Object.entries(formData).forEach(([key, value]) => {
-      if (value === "") {
-        const input = form.querySelector(`.${key}`);
-        input.classList.add('error');
-        dataState.innerHTML = `Поле "${studentsFieldsMap[key]}" не может быть пустым`;
-        isValid = false;
-        return false;
-      }
-    });
-    
-    if (!isValid) return false;
+    if (Object.values(formData).some(value => value === "")) {
+      const emptyFieldEntry = Object.entries(formData).find(([key, value]) => value === "");
+      dataState.innerHTML = `Поле "${studentsFieldsMap[emptyFieldEntry[0]]}" не может быть пустым!`;
+      return false;
+    }
 
     const isValidNameWithHyphen = (str) => {
       const regex = /^(?!-)(?!.*--)[A-Za-zА-Яа-яЁё]+(-[A-Za-zА-Яа-яЁё]+)*(?<!-)$/;
@@ -370,36 +236,31 @@ const createStudentApp = (students) => {
 
     const literalFields = { surname: formData.surname, name: formData.name, lastname: formData.lastname };
 
-    Object.entries(literalFields).forEach(([key, value]) => {
-      if (!isValidNameWithHyphen(value)) {
-        const input = form.querySelector(`.${key}`);
-        input.classList.add('error');
-        dataState.innerHTML = `Поле "${studentsFieldsMap[key]}" может содержать только буквы и дефис`;
-        isValid = false;
-        return false;
-      }
-    });
-    
-    if (!isValid) return false;
+    if (Object.values(literalFields).some(value => !isValidNameWithHyphen(value))) {
+      const notLiteralFieldEntry = Object.entries(literalFields).find(([key, value]) => !isValidNameWithHyphen(value));
+      dataState.innerHTML = `Поле "${studentsFieldsMap[notLiteralFieldEntry[0]]}" может содержать только буквы и дефис!`;
+      return false;
+    }
 
     if (new Date(formData.birthday) < new Date('1900-01-01')) {
-      form.querySelector('.birthday').classList.add('error');
-      dataState.innerHTML = 'Дата рождения не может быть раньше 1900-го года';
+      dataState.innerHTML = 'Дата рождения не может быть раньше 1900-го года!';
       return false;
     }
 
-    const currentYear = new Date().getFullYear();
-    if (parseInt(formData.startYear) < 2000) {
-      form.querySelector('.startYear').classList.add('error');
-      dataState.innerHTML = 'Год начала обучения не может быть раньше 2000-го года';
+    if (new Date(formData.birthday) > new Date()) {
+      dataState.innerHTML = 'Дата рождения не может превышать текущую!';
+      return false;
+    } 
+
+    if (new Date(formData.startYear) < new Date('1999-12-31')) {
+      dataState.innerHTML = 'Год начала обучения не может быть раньше 2000-го года!';
       return false;
     }
 
-    if (parseInt(formData.startYear) > currentYear) {
-      form.querySelector('.startYear').classList.add('error');
-      dataState.innerHTML = 'Год начала обучения не может превышать текущий год';
+    if (new Date(formData.startYear) > new Date()) {
+      dataState.innerHTML = 'Год начала обучения не может превышать текущий год!';
       return false;
-    }
+    } 
 
     return true;
   }
@@ -430,10 +291,7 @@ const createStudentApp = (students) => {
 
     form.reset();
     form.querySelector('.dataState').innerHTML = "";
-    form.querySelectorAll('input').forEach(input => {
-      input.classList.remove('error');
-    });
-    updateTableDisplay();
+    updatingStudentsTable(studentsTable, students);
     handleCloseModal();
   }
 
@@ -442,30 +300,6 @@ const createStudentApp = (students) => {
   const modal = createModal(form, handleCloseModal);
   renderModal(root, modal);
 
-  const updateTableDisplay = () => {
-    let filteredStudents = filterStudents(students, currentFilters);
-    
-    if (currentSortField !== null) {
-      filteredStudents = sortStudents(filteredStudents, currentSortField, currentSortDirection);
-    }
-    
-    updatingStudentsTable(studentsTable, filteredStudents);
-  }
-
-  const filters = createFilters((e) => {
-    const filterType = e.target.dataset.filter;
-    const value = e.target.value.trim();
-    
-    if (value) {
-      currentFilters[filterType] = value;
-    } else {
-      delete currentFilters[filterType];
-    }
-    
-    updateTableDisplay();
-  });
-  
-  filtersContainer.append(filters);
   renderStudentsTable(root, studentsTable, students);
 
   const handleModalOpen = () => {
@@ -478,3 +312,4 @@ const createStudentApp = (students) => {
 document.addEventListener("DOMContentLoaded", () => {
   createStudentApp(students);
 });
+
